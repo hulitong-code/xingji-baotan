@@ -1,0 +1,84 @@
+.walk-entry {
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: clamp(1rem, 2.3vw, 2rem);
+  min-height: clamp(8rem, 14vw, 14rem);
+  margin-bottom: clamp(1.5rem, 3vw, 3rem);
+  background: #132b35;
+  border: 1px solid #749395;
+  border-radius: .85rem;
+  text-decoration: none;
+}
+.walk-entry::before,
+.walk-entry::after {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  inset: 0;
+}
+.walk-entry::before {
+  background: url("./panorama.jpg") 50% 50% / cover;
+  transition: transform .55s;
+}
+.walk-entry::after {
+  background: linear-gradient(90deg, #081925ef, #13263599 19%, transparent 45%, transparent 63%, #0d1e2c7a 95%);
+}
+.walk-entry strong {
+  display: block;
+  letter-spacing: .09em;
+  font-size: clamp(1.85rem, 3.4vw, 3.5rem);
+  line-height: 1.3;
+  text-shadow: 0 3px 12px #14232c;
+}
+.walk-entry small {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  margin: 0 0 .45rem .2rem;
+  letter-spacing: .15em;
+  color: #fff2ca;
+  font-weight: bold;
+}
+.walk-entry small::before {
+  content: "";
+  width: .5rem;
+  height: .5rem;
+  transform: rotate(45deg);
+  background: var(--accent);
+}
+.walk-entry b {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  font-size: clamp(.85rem, 1.3vw, 1.08rem);
+  padding: .8em 1.05em;
+  border: 1px solid #ffefc6;
+  color: #132736;
+  background: var(--accent);
+  border-radius: .6rem;
+  box-shadow: 0 4px 20px #1a172b66;
+}
+.walk-entry svg {
+  width: 1.3em;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.walk-entry:hover::before { transform: scale(1.04); }
+.walk-entry:hover b { background: #fff1be; }
+@media (max-width: 570px) {
+  .walk-entry { min-height: 10rem; align-items: flex-start; flex-direction: column; }
+  .walk-entry::before { background-position: 37% 50%; }
+  .walk-entry::after { background: linear-gradient(90deg,#0f1a2fda,transparent 85%); }
+  .walk-entry b { padding: .55em .9em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .walk-entry::before { transition: none; }
+}

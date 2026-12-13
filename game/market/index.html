@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#142839">
+  <link rel="icon" href="data:,">
+  <title>市场星 · 自由探索 | 星际宝探</title>
+  <link rel="stylesheet" href="./market.css">
+  <script type="importmap">
+    {"imports":{"three":"../xiaomo-a2bbd5c1/vendor/three/three.module.min.js","three/addons/":"../xiaomo-a2bbd5c1/vendor/addons/"}}
+  </script>
+</head>
+<body>
+  <canvas id="world" tabindex="0" aria-label="市场星三维街区，使用方向键或 WASD 行走，鼠标拖动转向"></canvas>
+  <div id="hud">
+    <header>
+      <a class="back icon" href="../" title="返回星际宝探" aria-label="返回星际宝探"><svg viewBox="0 0 24 24"><path d="M14 5 7 12l7 7M7 12h14"/></svg></a>
+      <div class="where">
+        <small>市场星<i></i>自由探索</small><strong id="district">中央市场</strong>
+      </div>
+    </header>
+    <div id="direction" aria-hidden="true"><div id="bearings"></div><i></i></div>
+    <div class="system">
+      <button id="help" class="icon" aria-label="操作说明" title="操作说明"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.8c-1 .4-1 1-1 1.7M12 16.5h.01"/></svg></button>
+      <button id="full" class="icon" aria-label="切换全屏" title="切换全屏"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+    </div>
+    <button class="radar" id="open-map" aria-label="打开全城地图" title="打开地图 (M)">
+      <canvas width="380" height="380" id="mini"></canvas><b>北</b><span>地图 <kbd>M</kbd></span>
+    </button>
+    <div id="guide" hidden><span id="distance"></span><button aria-label="取消导航" id="cancel">×</button></div>
+    <div class="pilot"><img width="52" height="52" src="../characters/models/duyu-face.webp?v=rig1" alt=""><span>杜宇<small id="pace">驻足</small></span></div>
+    <div class="tips"><span><kbd>W A S D</kbd> 移动</span><span><kbd>Shift</kbd> 跑步</span><span><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M5 10h14M12 2v8"/></svg> 拖动转向 · 滚轮缩放</span></div>
+    <div id="stick" aria-label="移动摇杆"><i></i></div>
+    <button id="run" aria-label="切换跑步"><svg viewBox="0 0 24 24"><circle cx="16" cy="4" r="2"/><path d="m4 12 3-5 6 1 3 4 5-2m-8-2-4 7-5 2m5-2 6 2-2 5m-7-8-4 1"/></svg>跑步</button>
+  </div>
+  <section id="atlas" aria-label="全城地图" hidden>
+    <div class="atlas-title"><small>星际宝探</small><h1>市场星</h1></div>
+    <button id="close-map" class="icon" aria-label="关闭地图">×</button>
+    <div id="pins"></div>
+    <div class="map-panel">
+      <span class="map-symbol" aria-hidden="true">✦</span>
+      <div class="destination"><strong id="place">中央市场</strong><small id="length"></small></div>
+      <button id="navigate">步行导航</button>
+      <button class="action" id="jump">直接前往</button>
+    </div>
+  </section>
+  <dialog id="instructions">
+    <form method="dialog">
+      <small>市场星 · 自由探索</small>
+      <h2>操作说明</h2>
+      <p>用 WASD 或方向键行走，按住 Shift 跑步。拖动鼠标转向，用滚轮调整远近。</p>
+      <p>在触屏设备上，用左侧摇杆移动，滑动空白区域环顾四周。轻触「跑步」切换速度。</p>
+      <p>按 M 或点小地图，选择地标。步行导航会在地面标出路线，直接前往可快速抵达。</p>
+      <button type="button" id="home">回中央市场</button><button class="action">继续探索</button>
+    </form>
+  </dialog>
+  <div id="load"><div class="orb">✦</div><h1>市场星</h1><div id="status" role="status">正在加载街区…</div><button id="retry" hidden>重新加载</button><noscript>请启用 JavaScript 和 WebGL 2。</noscript></div>
+  <div id="notice" role="status" hidden></div>
+  <script type="module" src="./main.mjs"></script>
+</body>
+</html>
