@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="星际宝探 · 第一章 市场星：在法外之地夺回被偷走的虫洞联结器。">
+  <meta name="theme-color" content="#10191d">
+  <title>星际宝探 · 市场星 · 第一章</title>
+  <link rel="stylesheet" href="./game.css">
+</head>
+<body>
+  <header class="masthead">
+    <a class="studio" href="https://3swordsmen.com/">三剑客</a>
+    <div class="site-name">星际宝探 <span id="site-sub">市场星 · 第一章</span></div>
+    <nav class="chapter-nav" id="chapter-nav" aria-label="章节选择"></nav>
+    <button id="restart" class="quiet" type="button">重新开始</button>
+  </header>
+  <main>
+    <div class="mission-bar">
+      <div>
+        <p class="eyebrow" id="eyebrow">第一章 · 应龙号</p>
+        <h1 id="chapter-title">初次见面·别欺负小朋友！</h1>
+      </div>
+      <div class="objective">
+        <span>当前目标</span>
+        <p id="objective" aria-live="polite">正在加载……</p>
+      </div>
+    </div>
+
+    <div class="game-layout">
+      <section class="exploration" id="exploration" aria-label="市场星探索地图">
+        <div class="map-frame" id="map">
+          <img id="map-image" src="../市场星开放世界地图-初版.png" alt="" width="1672" height="941" draggable="false" fetchpriority="high">
+        </div>
+        <div class="locations" id="locations" aria-label="导航地点"></div>
+      </section>
+
+      <aside class="console" aria-label="调查面板">
+        <section class="encounter" aria-labelledby="encounter-title">
+          <p class="eyebrow" id="encounter-label">调查通讯</p>
+          <h2 id="encounter-title" tabindex="-1">抵达市场星</h2>
+          <p id="encounter-text" class="encounter-text">应龙号已经降落在市场星……</p>
+          <div class="choices" id="choices"></div>
+        </section>
+        <section class="evidence" aria-labelledby="evidence-title">
+          <div class="evidence-heading">
+            <h2 id="evidence-title">线索日志</h2>
+            <span id="evidence-count" aria-live="polite">0 条</span>
+          </div>
+          <p id="empty-log">调查发现会记录在这里。</p>
+          <ol id="evidence-list"></ol>
+        </section>
+      </aside>
+    </div>
+    <noscript>请启用 JavaScript 以开始调查。</noscript>
+  </main>
+  <dialog id="restart-dialog" aria-labelledby="restart-title">
+    <h2 id="restart-title">重新开始本章？</h2>
+    <p>当前浏览器里的线索和任务进度会被清除。</p>
+    <form method="dialog">
+      <button value="cancel" class="quiet" autofocus>继续调查</button>
+      <button value="restart" class="answer">重新开始</button>
+    </form>
+  </dialog>
+  <script type="module" src="./game.mjs"></script>
+</body>
+</html>
