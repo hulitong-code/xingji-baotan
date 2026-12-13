@@ -43,7 +43,20 @@ button:focus-visible, a:focus-visible { outline: 3px solid #fff0bd; outline-offs
   font-size: .875rem;
 }
 .quiet:hover { background: var(--surface); color: white; }
-.masthead .quiet { margin-left: auto; white-space: nowrap; }
+.masthead .quiet { white-space: nowrap; }
+.chapter-nav { display: flex; flex-wrap: wrap; gap: .4rem; margin-left: auto; }
+.chapter-link {
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  padding: .45rem .6rem;
+  font-size: .8rem;
+  line-height: 1.2;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.chapter-link:hover { background: var(--surface); color: white; }
+.chapter-link[aria-current="page"] { border-color: var(--accent); color: var(--accent); }
 main { width: min(100%, 106rem); margin: auto; padding: clamp(1rem, 3.5vw, 3.5rem); }
 .mission-bar { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.3rem; margin-bottom: 1.4rem; }
 .eyebrow { margin: 0 0 .6rem; color: var(--teal); font-size: .875rem; font-weight: 650; letter-spacing: .12em; }
@@ -92,6 +105,7 @@ h1 { margin: 0; font-size: clamp(1.65rem, 4vw, 3.2rem); line-height: 1.12; lette
   pointer-events: none;
 }
 .pin[data-visited="true"] { border-color: var(--teal); color: var(--teal); }
+.pins-compact .pin span { display: none; }
 .pin:hover, .pin[aria-pressed="true"] { background: var(--accent); color: #182225; z-index: 1; }
 .locations { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .65rem; }
 .location-button {

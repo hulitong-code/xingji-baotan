@@ -1,4 +1,8 @@
-export const locations = [
+// 云岬星任务 · 原型
+// 由 game/mission.mjs 整理而来，用于技术验证与第二章素材保留。
+// 玩法：在云岬星地图上调查线索，沿「寻找失联的父亲」主线收集证据。
+
+const locations = [
   { id: 'market', name: '曙光集市', x: 35, y: 32, description: '货摊和码头工人交换着旧航道的消息。', action: '打听观测队' },
   { id: 'workshop', name: '潮汐工坊', x: 17, y: 65, description: '父亲留在工坊的旧记录仪仍可读取。', action: '修复记录仪' },
   { id: 'bay', name: '镜湖湾', x: 68, y: 53, description: '退潮时，湖岸会露出旧观测点的标记。', action: '核对岸边标记' },
@@ -49,9 +53,9 @@ function getObjective(state) {
   return '前往曙光集市，打听父亲所属观测队的消息。';
 }
 
-export function initialState() {
-  const state = { visited: [], evidence: [], active: null, complete: false };
-  return { ...state, objective: getObjective(state) };
+function initialState() {
+  const base = { visited: [], evidence: [], active: null, complete: false };
+  return { ...base, objective: getObjective(base) };
 }
 
 function show(state, location, text, options = []) {
@@ -68,7 +72,7 @@ function collect(state, location) {
   return show({ ...next, objective: getObjective(next) }, location, entry.description);
 }
 
-export function interact(state, id) {
+function interact(state, id) {
   const location = locations.find((place) => place.id === id);
   if (!location) return state;
 
@@ -89,7 +93,7 @@ export function interact(state, id) {
   return collect(next, location);
 }
 
-export function choose(state, optionId) {
+function choose(state, optionId) {
   if (!state.active?.options.some((option) => option.id === optionId)) return state;
 
   const id = state.active.locationId;
@@ -98,3 +102,26 @@ export function choose(state, optionId) {
   if (optionId === puzzle.answer) return collect(state, location);
   return show(state, location, `${puzzle.retry}\n\n${puzzle.text}`, puzzle.options);
 }
+
+const chapter = {
+  id: 'chapter-02',
+  navLabel: '云岬星 · 原型',
+  siteLabel: '云岬星 · 原型',
+  kicker: '原型 · 技术验证',
+  title: '寻找失联的父亲',
+  introTitle: '抵达云岬星',
+  intro: '杜宇收到一份提到父亲的旧观测记录。选择地图上的地点，或用地图下方的地点列表开始调查。',
+  map: {
+    src: '../云岬星-原创地图.png',
+    alt: '云岬星原版地图，城市沿高原和峡谷铺开，河湾和航站位于东侧。',
+    width: 1672,
+    height: 941,
+  },
+  storageKey: 'xingji-baotan.yunji.v1',
+  locations,
+  initialState,
+  interact,
+  choose,
+};
+
+export default chapter;
