@@ -1,44 +1,72 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080e19">
-  <title>小貘 · 角色模型预览</title>
-  <meta name="description" content="小貘角色三维模型预览。">
-  <link rel="stylesheet" href="./preview.css">
-  <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
-</head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="/game/" target="_top" aria-label="返回游戏">星际宝探</a>
-    <span class="topbar-label">角色模型</span>
-    <a class="back" href="/game/" target="_top">返回游戏</a>
-  </header>
-  <main class="layout">
-    <section class="intro" aria-labelledby="title">
-      <div class="eyebrow">CHARACTER VIEWER <span aria-hidden="true"></span></div>
-      <h1 id="title">小貘</h1>
-      <p class="subtitle">机甲探险伙伴</p>
-      <p class="summary">旋转模型，观察小貘的造型与机甲细节。</p>
-      <div class="divider"></div>
-      <div class="directions">
-        <h2>查看方式</h2>
-        <p><span>01</span> 拖动旋转视角</p>
-        <p><span>02</span> 滚轮或双指缩放</p>
-        <p><span>03</span> 点击按钮恢复初始视角</p>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#171f2b" />
+    <title>小貘 · 3D 角色模型 | 星际宝探</title>
+    <meta
+      name="description"
+      content="从不同角度查看小貘的熊猫绒毛、胸甲与机械臂。支持拖动旋转、触控缩放和局部特写。"
+    />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./studio.css" />
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three/three.module.min.js" } }
+    </script>
+  </head>
+  <body>
+    <main
+      id="viewer"
+      tabindex="0"
+      aria-label="小貘 3D 模型。拖动旋转，滚轮或双指缩放，方向键旋转，数字 1 到 4 查看特写，0 恢复全身。"
+    >
+      <div id="message" role="status" aria-live="polite">
+        <span>正在载入小貘</span>
+        <progress max="100"></progress>
       </div>
-      <p class="note">角色模型预览 · 画面效果会随设备有所不同</p>
+    </main>
+    <header>
+      <a class="logo" href="/game/" target="_top">
+        <svg viewBox="0 0 40 36" aria-hidden="true">
+          <path
+            d="M7 20a13 13 0 1 1 5 8M8 23a13 13 0 0 0 2 3M9 15c-13 10-5 15 14 6S40 6 30 10"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+          />
+          <path d="m19 6 2 7 6 2-6 2-2 6-2-6-6-2 6-2z" fill="currentColor" />
+        </svg>
+        星际宝探
+      </a>
+      <a class="back" href="/game/" target="_top">返回游戏 <span aria-hidden="true">↗</span></a>
+    </header>
+    <section class="name" aria-label="机甲伙伴">
+      <p>应龙号 <i></i> 机甲伙伴</p>
+      <h1>小貘</h1>
     </section>
-    <section class="viewer-panel" aria-label="小貘三维模型预览">
-      <div class="panel-header"><div><span class="panel-kicker">MODEL PREVIEW</span><h2>小貘 · 3D 模型</h2></div><span id="badge" class="badge">正在加载</span></div>
-      <div id="viewer" class="viewer" tabindex="0" aria-label="三维模型视窗，拖动旋转，滚轮或双指缩放。">
-        <div class="halo" aria-hidden="true"></div>
-        <div id="message" class="message" role="status" aria-live="polite"><div class="spinner" aria-hidden="true"></div><strong>正在加载模型</strong><span>请稍候</span></div>
+    <footer>
+      <div class="hint">拖动旋转 <span></span> 滚轮或双指缩放</div>
+      <div class="lenses" role="group" aria-label="选择观察部位">
+        <button data-view="full" aria-pressed="true" disabled>全身</button>
+        <button data-view="face" aria-pressed="false" disabled>面部</button>
+        <button data-view="armor" aria-pressed="false" disabled>胸甲</button>
+        <button data-view="arm" aria-pressed="false" disabled>机械臂</button>
       </div>
-      <div class="panel-footer"><p>拖动旋转 <span>·</span> 滚轮 / 双指缩放</p><button id="reset" type="button" disabled>恢复视角</button></div>
-    </section>
-  </main>
-  <script type="module" src="./preview.js"></script>
-</body>
+      <div class="tools" role="group" aria-label="调整视角">
+        <button id="minus" aria-label="缩小" title="缩小" disabled>
+          <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+        </button>
+        <button id="plus" aria-label="放大" title="放大" disabled>
+          <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg>
+        </button>
+        <button id="reset" aria-label="恢复视角" title="恢复视角" disabled>
+          <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6" /></svg>
+        </button>
+      </div>
+    </footer>
+    <noscript>请启用 JavaScript 以查看三维模型。</noscript>
+    <script type="module" src="./studio.js"></script>
+  </body>
 </html>
