@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import market, {initialState,interact,choose} from '../game/chapters/chapter-01-market-star.mjs';
+import {chapters} from '../game/chapters/index.mjs';
+assert.equal(chapters.length,1);
+assert.equal(chapters[0],market);
+assert.equal(market.storageKey,'xingji-baotan.market-star.story.v2');
+let s=initialState();
+assert.equal(s.step,'bar');
+s=interact(s,'harbor'); assert.equal(s.step,'bar');
+for (const [id, expected] of [['bar','checkpoint'],['market','arrival'],['harbor','materials'],['market','observe'],['building','swap']]) {
+  s=interact(s,id); assert.equal(s.step,expected,`interaction ${id}`);
+}
+s=interact(s,'shop'); assert.equal(s.step,'swap'); assert.equal(s.active.options.length,3);
+s=choose(s,'swap_now'); assert.equal(s.step,'swap'); assert.match(s.active.text,/不能带武器/);
+s=choose(s,'swap_signal'); assert.equal(s.step,'return_ship');
+assert.doesNotMatch(s.active.text,/两件赝品/);
+s=interact(s,'harbor'); assert.equal(s.step,'safehouse'); assert.match(s.active.text,/试管/);
+s=interact(s,'safehouse'); assert.match(s.active.text,/两件赝品/); assert.match(s.active.text,/在船上拿着真联结器/); assert.match(s.active.text,/锁定/);
+s=choose(s,'house_front'); assert.equal(s.step,'safehouse');
+s=choose(s,'house_closet'); assert.equal(s.step,'escape'); assert.match(s.active.text,/衣柜/);
+s=interact(s,'harbor'); assert.match(s.active.text,/拘束/); assert.match(s.active.text,/阿叉/);
+s=choose(s,'ship_wait'); assert.equal(s.step,'escape');
+s=choose(s,'ship_install'); assert.equal(s.step,'complete'); assert.equal(s.complete,true); assert.match(s.active.text,/暂时留在船上/);
+assert.equal(s.evidence.length,9);
+s=interact(s,'bar'); assert.equal(s.step,'complete'); assert.equal(s.evidence.length,9);
+const html=await readFile(new URL('../game/index.html',import.meta.url),'utf8');
+const ui=await readFile(new URL('../game/game.mjs',import.meta.url),'utf8');
+const placeholder=await readFile(new URL('../game/chapters/chapter-02-yunji.mjs',import.meta.url),'utf8');
+assert.doesNotMatch(html,/章节选择|重新开始本章/);
+assert.doesNotMatch(ui,/本章完成|chapter-nav/);
+assert.doesNotMatch(placeholder,/观测员|镜湖湾|北风中继站|失联的父亲/);
+assert.match(html,/尚未实现/);
+console.log('主线 9 个阶段、错误选择、反转、结局、无章节导航及旧存档隔离检查通过');

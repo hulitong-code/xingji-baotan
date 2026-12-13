@@ -1,5 +1,4 @@
-import chapter01 from './chapter-01-market-star.mjs';
-import chapter02 from './chapter-02-yunji.mjs';
+import marketStar from './chapter-01-market-star.mjs';
 
-// 章节顺序即导航顺序；默认打开第一章。
-export const chapters = [chapter01, chapter02];
+// 保留模块接口，当前只有市场星主线互动预览。
+export const chapters = [marketStar];

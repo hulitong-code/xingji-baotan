@@ -1,7 +1,6 @@
 import { chapters } from './chapters/index.mjs';
 
-const params = new URLSearchParams(window.location.search);
-const chapter = chapters.find((item) => item.id === params.get('chapter')) ?? chapters[0];
+const chapter = chapters[0];
 const storageKey = chapter.storageKey;
 
 const mapFrame = document.querySelector('#map');
@@ -18,7 +17,6 @@ const emptyLog = document.querySelector('#empty-log');
 const restart = document.querySelector('#restart');
 const restartDialog = document.querySelector('#restart-dialog');
 const encounterLabel = document.querySelector('#encounter-label');
-const chapterNav = document.querySelector('#chapter-nav');
 const siteSub = document.querySelector('#site-sub');
 const eyebrow = document.querySelector('#eyebrow');
 const chapterTitle = document.querySelector('#chapter-title');
@@ -34,14 +32,6 @@ mapImage.width = chapter.map.width;
 mapImage.height = chapter.map.height;
 if (chapter.hidePinLabels) mapFrame.classList.add('pins-compact');
 
-for (const item of chapters) {
-  const link = document.createElement('a');
-  link.className = 'chapter-link';
-  link.href = `?chapter=${encodeURIComponent(item.id)}`;
-  link.textContent = item.navLabel;
-  if (item.id === chapter.id) link.setAttribute('aria-current', 'page');
-  chapterNav.append(link);
-}
 
 function loadState() {
   try {
@@ -98,7 +88,7 @@ for (const [index, location] of chapter.locations.entries()) {
 
 function render() {
   objective.textContent = state.objective;
-  encounterLabel.textContent = state.complete ? '本章完成' : '调查通讯';
+  encounterLabel.textContent = state.complete ? '主线已完成' : '调查通讯';
   encounterTitle.textContent = state.active?.title ?? chapter.introTitle;
   encounterText.textContent = state.active?.text ?? chapter.intro;
   choices.replaceChildren();
