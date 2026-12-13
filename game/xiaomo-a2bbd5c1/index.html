@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080e19">
+  <title>小貘 · 角色模型预览</title>
+  <meta name="description" content="小貘角色三维模型预览。">
+  <link rel="stylesheet" href="./preview.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/game/" target="_top" aria-label="返回游戏">星际宝探</a>
+    <span class="topbar-label">角色模型</span>
+    <a class="back" href="/game/" target="_top">返回游戏</a>
+  </header>
+  <main class="layout">
+    <section class="intro" aria-labelledby="title">
+      <div class="eyebrow">CHARACTER VIEWER <span aria-hidden="true"></span></div>
+      <h1 id="title">小貘</h1>
+      <p class="subtitle">机甲探险伙伴</p>
+      <p class="summary">旋转模型，观察小貘的造型与机甲细节。</p>
+      <div class="divider"></div>
+      <div class="directions">
+        <h2>查看方式</h2>
+        <p><span>01</span> 拖动旋转视角</p>
+        <p><span>02</span> 滚轮或双指缩放</p>
+        <p><span>03</span> 点击按钮恢复初始视角</p>
+      </div>
+      <p class="note">角色模型预览 · 画面效果会随设备有所不同</p>
+    </section>
+    <section class="viewer-panel" aria-label="小貘三维模型预览">
+      <div class="panel-header"><div><span class="panel-kicker">MODEL PREVIEW</span><h2>小貘 · 3D 模型</h2></div><span id="badge" class="badge">正在加载</span></div>
+      <div id="viewer" class="viewer" tabindex="0" aria-label="三维模型视窗，拖动旋转，滚轮或双指缩放。">
+        <div class="halo" aria-hidden="true"></div>
+        <div id="message" class="message" role="status" aria-live="polite"><div class="spinner" aria-hidden="true"></div><strong>正在加载模型</strong><span>请稍候</span></div>
+      </div>
+      <div class="panel-footer"><p>拖动旋转 <span>·</span> 滚轮 / 双指缩放</p><button id="reset" type="button" disabled>恢复视角</button></div>
+    </section>
+  </main>
+  <script type="module" src="./preview.js"></script>
+</body>
+</html>

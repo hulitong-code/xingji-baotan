@@ -2,6 +2,9 @@
 node_modules/
 .pnpm-store/
 vendor/
+# 小貘三维预览所需的固定版本运行库
+!game/xiaomo-a2bbd5c1/vendor/
+!game/xiaomo-a2bbd5c1/vendor/**
 
 # ---- 构建产物 ----
 dist/
