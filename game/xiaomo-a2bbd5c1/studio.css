@@ -1,0 +1,372 @@
+:root {
+  color-scheme: dark;
+  font:
+    15px/1.5 'PingFang SC',
+    'Microsoft YaHei',
+    system-ui,
+    sans-serif;
+  color: #f7faff;
+  --pad: clamp(22px, 3.4vw, 68px);
+  --ink: #151f2b;
+  --mint: #97efe2;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #172434;
+  height: 100dvh;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button {
+  font: inherit;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.52;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 3px;
+}
+#viewer {
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  outline: none;
+  background:
+    radial-gradient(ellipse 62% 42% at 50% 99%, #35475744, transparent 85%),
+    linear-gradient(0deg, #111b2bdd, transparent 16%),
+    radial-gradient(ellipse at 50% 65%, #889ca8 0%, #617382 32%, #344354 63%, #141e2b 100%);
+}
+#viewer canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+#viewer canvas:active {
+  cursor: grabbing;
+}
+#message {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: #1c2938d9;
+  letter-spacing: 0.08em;
+  padding: 28px;
+  text-align: center;
+}
+#message[hidden] {
+  display: none;
+}
+#message a {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+progress {
+  accent-color: var(--mint);
+  width: min(220px, 65vw);
+  height: 6px;
+}
+header,
+footer,
+.name {
+  position: fixed;
+  pointer-events: none;
+  left: var(--pad);
+  right: var(--pad);
+}
+header {
+  top: max(env(safe-area-inset-top), clamp(18px, 3.5vh, 42px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+}
+header a,
+footer div:not(.hint) {
+  pointer-events: auto;
+}
+.logo {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  letter-spacing: 0.1em;
+  font-size: 18px;
+}
+.logo svg {
+  width: 34px;
+  color: var(--mint);
+}
+.back {
+  font-size: 14px;
+  font-weight: 450;
+  letter-spacing: 0.05em;
+  color: #e2edf5;
+}
+.back span {
+  font-size: 17px;
+  margin-left: 5px;
+}
+a:hover {
+  color: var(--mint);
+}
+.name {
+  top: 15%;
+  right: auto;
+  text-shadow: 0 1px 22px #101c283d;
+}
+.name p {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  letter-spacing: 0.15em;
+  color: #dcf4f2;
+  font-size: 13px;
+}
+.name i {
+  height: 1px;
+  width: 30px;
+  background: var(--mint);
+}
+h1 {
+  font-size: clamp(48px, 5.3vw, 96px);
+  line-height: 1.1;
+  margin: 15px 0 0;
+  font-weight: 680;
+  letter-spacing: 0.05em;
+}
+footer {
+  bottom: max(env(safe-area-inset-bottom), clamp(18px, 3.6vh, 44px));
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 20px;
+}
+.hint {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: #d0dce4;
+}
+.hint span {
+  display: inline-block;
+  height: 10px;
+  width: 1px;
+  background: #fff5;
+  margin: 0 10px;
+}
+.lenses,
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px;
+  border-radius: 28px;
+  border: 1px solid #e4f9ff38;
+  background: #101c2baa;
+  backdrop-filter: blur(18px);
+}
+.lenses button,
+.tools button {
+  border-radius: 24px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  white-space: nowrap;
+}
+.lenses button {
+  padding: 0 24px;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+.tools button {
+  width: 40px;
+}
+.tools {
+  justify-self: end;
+}
+.tools svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+button:hover:not(:disabled) {
+  background: #fff2;
+}
+.lenses button[aria-pressed='true'] {
+  background: #e0f8f6;
+  color: var(--ink);
+  font-weight: 650;
+}
+body.close .name {
+  display: none;
+}
+@media (max-aspect-ratio: 1/1), (max-width: 980px) {
+  .hint {
+    display: none;
+  }
+  footer {
+    display: flex;
+    justify-content: center;
+  }
+  .tools {
+    position: fixed;
+    bottom: 98px;
+    right: var(--pad);
+    flex-direction: column;
+  }
+  .name {
+    top: 11%;
+  }
+  h1 {
+    font-size: 42px;
+    margin-top: 8px;
+  }
+  .name p {
+    font-size: 11px;
+    gap: 8px;
+  }
+  .name i {
+    width: 18px;
+  }
+  .lenses button {
+    padding: 0 clamp(12px, 4.7vw, 23px);
+  }
+}
+@media (max-width: 600px), (max-height: 650px) {
+  :root {
+    --pad: 18px;
+  }
+  .logo {
+    font-size: 16px;
+    gap: 7px;
+  }
+  .logo svg {
+    width: 28px;
+  }
+  .back {
+    font-size: 13px;
+  }
+  .name {
+    top: 12%;
+  }
+  .tools {
+    bottom: 90px;
+  }
+  .tools,
+  .lenses {
+    padding: 3px;
+  }
+  .tools button {
+    width: 36px;
+    height: 36px;
+  }
+  h1 {
+    font-size: 32px;
+  }
+}
+@media (max-height: 650px) and (min-aspect-ratio: 1/1) {
+  .name {
+    top: 22%;
+  }
+  .tools {
+    bottom: 16px;
+  }
+  footer {
+    bottom: 14px;
+  }
+}
+@media (max-width: 365px) {
+  .lenses button {
+    padding: 0 13px;
+  }
+}
+@media (max-height: 420px) {
+  .name {
+    display: none;
+  }
+  .lenses button {
+    height: 32px;
+  }
+  .tools {
+    right: 10px;
+  }
+}
+body.embed header {
+  display: none;
+}
+body.embed .name {
+  top: 5%;
+}
+body.embed .hint {
+  display: none;
+}
+body.embed footer {
+  display: flex;
+  justify-content: center;
+}
+body.embed .tools {
+  position: fixed;
+  bottom: 18px;
+  right: var(--pad);
+}
+@media (max-width: 980px) {
+  body.embed .tools {
+    bottom: 84px;
+    right: 12px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #viewer {
+    background:
+      linear-gradient(0deg, #142231 0%, transparent 32%),
+      radial-gradient(ellipse 90% 55% at 50% 54%, #8297a3 0%, #536779 47%, #1a2738 100%);
+  }
+}
+@media (max-height: 550px) and (min-aspect-ratio: 1/1) {
+  .tools {
+    flex-direction: row;
+  }
+}
+@media (max-height: 550px) and (max-width: 675px) {
+  .tools {
+    flex-direction: column;
+    bottom: 75px;
+  }
+}
+
+.hint {
+  text-shadow:
+    0 1px 3px #172130,
+    0 0 9px #172130;
+}
+body.close .hint {
+  visibility: hidden;
+}
+@media (max-height: 430px) and (min-width: 676px) {
+  .tools {
+    bottom: 14px;
+  }
+}

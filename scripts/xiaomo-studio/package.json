@@ -1,0 +1,11 @@
+{
+  "name": "xiaomo-studio",
+  "private": true,
+  "type": "module",
+  "description": "仅用于离线生成小貘高清 GLB，网页不依赖这些包",
+  "dependencies": {
+    "gltf-validator": "2.0.0-dev.3.10",
+    "jpeg-js": "0.4.4",
+    "pngjs": "7.0.0"
+  }
+}
