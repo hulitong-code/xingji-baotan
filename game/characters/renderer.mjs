@@ -1,8 +1,13 @@
-// 展厅使用已应用节点变换的单网格静态 GLB，光照和阴影都在观察空间计算。
+// 展厅使用单网格 GLB，网格节点为单位变换，光照和阴影都在观察空间计算。
+const maxBones = 36;
 const vertex = `#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
+layout(location=3) in vec4 joints;
+layout(location=4) in vec4 weights;
+uniform mat4 bones[${maxBones}];
+uniform bool skinned;
 uniform mat3 view;
 uniform vec3 center, scale;
 uniform float inverseHeight;
@@ -11,9 +16,18 @@ out vec3 N, shadowPosition, viewPosition;
 out vec2 st;
 
 void main() {
-    vec3 p = view * ((position - center) * inverseHeight);
+    vec3 point = position;
+    vec3 direction = normal;
+    if (skinned) {
+        ivec4 j = ivec4(joints);
+        mat4 skin = weights.x*bones[j.x] + weights.y*bones[j.y]
+                  + weights.z*bones[j.z] + weights.w*bones[j.w];
+        point = (skin * vec4(point,1.0)).xyz;
+        direction = mat3(skin) * direction;
+    }
+    vec3 p = view * ((point - center) * inverseHeight);
     viewPosition = p;
-    N = view * normal;
+    N = view * direction;
     st = uv;
     vec3 light = normalize(vec3(-0.84, 1.13, 1.0));
     vec3 right = normalize(cross(vec3(0,1,0), light));
@@ -36,7 +50,8 @@ out vec4 pixel;
 
 float visibility(float cosine) {
     // 根据表面斜率偏移采样深度，减少自阴影条纹。
-    float bias = 0.00038 + 0.0015 * (1.0 - cosine);
+    float slope = sqrt(max(0.0, 1.0 - cosine*cosine)) / max(0.25, cosine);
+    float bias = 0.0005 + min(0.004, 0.00175*slope);
     float result = 0.0;
     for (int i=-1; i<=1; ++i) {
         for (int j=-1; j<=1; ++j) {
@@ -152,7 +167,7 @@ function parseGlb(bytes) {
             max[i] = Math.max(max[i], bounds.max[i]);
         }
     }
-    const center = min.map((v,i) => (v + max[i]) / 2);
+    const center = json.extras?.stageCenter ?? min.map((v,i) => (v + max[i]) / 2);
     const height = max[1] - min[1];
     if (!(height > 0 && center.every(Number.isFinite))) throw new Error("Invalid GLB bounds");
     const images = (json.images || []).map(image => {
@@ -160,6 +175,135 @@ function parseGlb(bytes) {
         return new Blob([binary.subarray(byteOffset, byteOffset + byteLength)], {type: image.mimeType});
     });
     return {json, binary, parts, images, center, height};
+}
+
+// 关键帧和动作切换共用插值逻辑。四元数先选短弧，再做球面插值；
+// 夹角接近零时归一化线性插值，避免除以接近零的正弦。
+function interpolate(out, index, a, i, b, j, t, rotation) {
+    if (!rotation) {
+        for (let k = 0; k < 3; ++k) out[index+k] = a[i+k]*(1-t) + b[j+k]*t;
+        return;
+    }
+    let dot = 0;
+    for (let k = 0; k < 4; ++k) dot += a[i+k]*b[j+k];
+    let u = 1-t, v = t;
+    if (Math.abs(dot) < 0.9995) {
+        const angle = Math.acos(Math.abs(dot)), inv = 1/Math.sin(angle);
+        u = Math.sin(u*angle)*inv;
+        v = Math.sin(v*angle)*inv;
+    }
+    if (dot < 0) v = -v;
+    let length2 = 0;
+    for (let k = 0; k < 4; ++k) {
+        const value = a[i+k]*u + b[j+k]*v;
+        out[index+k] = value;
+        length2 += value*value;
+    }
+    const invLength = 1/Math.sqrt(length2);
+    for (let k = 0; k < 4; ++k) out[index+k] *= invLength;
+}
+
+// glTF 矩阵按列存储。节点只含平移和旋转，末行恒为 [0,0,0,1]。
+function localTransform(out, pose, i) {
+    const x = pose[i+3], y = pose[i+4], z = pose[i+5], w = pose[i+6];
+    out[0] = 1-2*(y*y+z*z); out[1] = 2*(x*y+z*w); out[2] = 2*(x*z-y*w);
+    out[4] = 2*(x*y-z*w); out[5] = 1-2*(x*x+z*z); out[6] = 2*(y*z+x*w);
+    out[8] = 2*(x*z+y*w); out[9] = 2*(y*z-x*w); out[10] = 1-2*(x*x+y*y);
+    out[12] = pose[i]; out[13] = pose[i+1]; out[14] = pose[i+2]; out[15] = 1;
+}
+
+function multiply(out, a, b) {
+    for (let i = 0; i < 16; i += 4) {
+        for (let j = 0; j < 3; ++j) {
+            out[i+j] = a[j]*b[i] + a[j+4]*b[i+1] + a[j+8]*b[i+2] + a[j+12]*b[i+3];
+        }
+    }
+    out[15] = 1;
+}
+
+function createSkin(json, floats) {
+    const skin = json.skins?.[0];
+    if (!skin) return null;
+    if (skin.joints.length > maxBones) throw new Error("Too many skin joints");
+    const bind = new Float32Array(json.nodes.length*7);
+    const parents = new Int32Array(json.nodes.length).fill(-1);
+    json.nodes.forEach((node,id) => {
+        bind.set(node.translation ?? [0,0,0], id*7);
+        bind.set(node.rotation ?? [0,0,0,1], id*7+3);
+        for (const child of node.children || []) parents[child] = id;
+    });
+    // 骨骼索引顺序无需与层级一致。仅计算关节及其祖先，父节点先行。
+    const order = [], worlds = [];
+    function visit(id) {
+        if (worlds[id]) return;
+        const parent = parents[id];
+        if (parent >= 0) visit(parent);
+        const world = worlds[id] = new Float32Array(16);
+        order.push({offset: id*7, world, parent: worlds[parent]});
+    }
+    const inverse = floats(skin.inverseBindMatrices,16);
+    const palette = new Float32Array(skin.joints.length*16);
+    const joints = skin.joints.map((id,i) => {
+        visit(id);
+        return {world: worlds[id], inverse: inverse.subarray(i*16,i*16+16),
+                matrix: palette.subarray(i*16,i*16+16)};
+    });
+    const clips = new Map();
+    for (const animation of json.animations || []) {
+        let duration = 0;
+        const tracks = animation.channels.map(({sampler, target}) => {
+            const {input,output,interpolation = "LINEAR"} = animation.samplers[sampler];
+            const rotation = target.path === "rotation";
+            if (interpolation !== "LINEAR" || (!rotation && target.path !== "translation")) {
+                throw new Error("Unsupported animation channel");
+            }
+            const times = floats(input,1), size = rotation ? 4 : 3;
+            duration = Math.max(duration,times[times.length-1]);
+            return {times, values: floats(output,size), size, rotation,
+                    offset: target.node*7 + (rotation ? 3 : 0)};
+        });
+        clips.set(animation.name,{duration,tracks});
+    }
+
+    function sample(out, name, seconds) {
+        out.set(bind);
+        const clip = clips.get(name);
+        if (!clip) return;
+        const {duration, tracks} = clip;
+        const t = duration ? ((seconds % duration) + duration) % duration : 0;
+        for (const {times,values,size,rotation,offset} of tracks) {
+            let lo = 0, hi = times.length-1;
+            while (hi-lo > 1) {
+                const mid = (hi+lo) >> 1;
+                if (times[mid] <= t) lo = mid;
+                else hi = mid;
+            }
+            const f = hi === lo ? 0 : Math.min(1,Math.max(0,(t-times[lo])/(times[hi]-times[lo])));
+            interpolate(out,offset,values,lo*size,values,hi*size,f,rotation);
+        }
+    }
+
+    // 复用每帧的局部姿势、世界变换和蒙皮矩阵，切换时先混合局部关节再逐级求解。
+    const pose = bind.slice(), previous = bind.slice(), local = new Float32Array(16);
+    return function evaluate(motion, time, blend) {
+        const mixing = blend && blend.weight < 1;
+        if (!mixing && !clips.has(motion)) return null;
+        sample(pose,motion,time);
+        if (mixing) {
+            sample(previous,blend.motion,blend.time ?? 0);
+            const f = Math.max(0,blend.weight);
+            for (const {offset:i} of order) {
+                interpolate(pose,i,previous,i,pose,i,f,false);
+                interpolate(pose,i+3,previous,i+3,pose,i+3,f,true);
+            }
+        }
+        for (const {offset,world,parent} of order) {
+            localTransform(parent ? local : world,pose,offset);
+            if (parent) multiply(world,parent,local);
+        }
+        for (const joint of joints) multiply(joint.matrix,joint.world,joint.inverse);
+        return palette;
+    };
 }
 
 function program(gl, source) {
@@ -211,7 +355,7 @@ export function createRenderer(canvas) {
     function uniforms(pass, names) {
         return Object.fromEntries(names.split(" ").map(name => [name, gl.getUniformLocation(pass,name)]));
     }
-    const shared = "view center inverseHeight depthPass scale";
+    const shared = "view center inverseHeight depthPass scale skinned bones[0]";
     const lit = uniforms(main, shared + " color emission metal rough normalScale shadowMap albedo materialMap normalMap");
     const shadow = uniforms(depth, shared);
     const target = gl.createFramebuffer();
@@ -260,6 +404,12 @@ export function createRenderer(canvas) {
             return {count: a.count, type: a.componentType, offset: (b.byteOffset || 0) + (a.byteOffset || 0)};
         }
         try {
+            // 只保留逆绑定矩阵和关键帧，避免动画引用整个带贴图的 GLB。
+            const evaluate = createSkin(json,(id,size) => {
+                const {type,offset,count} = accessor(id);
+                if (type !== gl.FLOAT) throw new Error("Unsupported animation format");
+                return new Float32Array(binary.buffer,binary.byteOffset+offset,count*size).slice();
+            });
             // 颜色贴图由采样器自动转为线性值，法线与材质通道保持原数值。
             const cache = new Map();
             function texture(info, format = gl.RGBA8) {
@@ -282,12 +432,18 @@ export function createRenderer(canvas) {
                 const vao = gl.createVertexArray();
                 arrays.push(vao);
                 gl.bindVertexArray(vao);
-                // 导出模型的位置、法线和纹理坐标均为紧密排列的浮点数组。
-                for (const [loc, name, size] of [[0,"POSITION",3],[1,"NORMAL",3],[2,"TEXCOORD_0",2]]) {
+                const attributes = [[0,"POSITION",3],[1,"NORMAL",3],[2,"TEXCOORD_0",2]];
+                if (evaluate) attributes.push([3,"JOINTS_0",4],[4,"WEIGHTS_0",4]);
+                for (const [loc, name, size] of attributes) {
                     if (name === "TEXCOORD_0" && !(name in part.attributes)) continue;
                     const {offset,count,type} = accessor(part.attributes[name]);
-                    if (type !== gl.FLOAT) throw new Error("Unsupported vertex format");
-                    const values = new Float32Array(binary.buffer, binary.byteOffset + offset, count*size);
+                    // 关节序号用不归一化的整数流，顶点着色器可无损读取为浮点数。
+                    const joints = name === "JOINTS_0";
+                    if (joints ? type !== gl.UNSIGNED_SHORT && type !== gl.UNSIGNED_BYTE : type !== gl.FLOAT) {
+                        throw new Error("Unsupported vertex format");
+                    }
+                    const ArrayType = !joints ? Float32Array : type === gl.UNSIGNED_SHORT ? Uint16Array : Uint8Array;
+                    const values = new ArrayType(binary.buffer, binary.byteOffset + offset, count*size);
                     if (loc === 0) {
                         for (let i = 0; i < values.length; i++) points[cursor++] = values[i] - center[i%3];
                     }
@@ -316,7 +472,9 @@ export function createRenderer(canvas) {
             });
             gl.bindVertexArray(null);
             check();
-            return {draws, center, height, points, release};
+            const portrait = json.extras?.portrait;
+            const head = json.skins?.[0]?.joints.findIndex(id => json.nodes[id].name === "Head");
+            return {draws, center, height, points, release, evaluate, portrait, head};
         } catch (error) {
             release();
             throw error;
@@ -351,7 +509,8 @@ export function createRenderer(canvas) {
         }
     }
 
-    function draw({yaw = 0, pitch = 0, zoom = 1} = {}) {
+    // time 和 blend.time 均以秒为单位，blend.weight 是新动作所占权重。
+    function draw({yaw = 0, pitch = 0, zoom = 1, motion = "idle", time = 0, blend, close = false} = {}) {
         if (!model) return;
         const ratio = Math.min(2, Math.max(1.5, window.devicePixelRatio),
             2048 / Math.max(canvas.clientWidth,canvas.clientHeight,1));
@@ -359,15 +518,33 @@ export function createRenderer(canvas) {
         const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
         if (canvas.width !== width) canvas.width = width;
         if (canvas.height !== height) canvas.height = height;
-        const c = Math.cos(yaw), s = Math.sin(yaw), a = Math.cos(pitch), b = Math.sin(pitch);
-        const view = [c,b*s,-a*s, 0,a,b, s,-b*c,a*c];
-        const [w,h] = projectedSize(model.points,view,model.height);
+        // 相机只随视角变化重新取景。动画播放使用绑定姿势的范围，脚下位置保持稳定。
+        if (model.yaw !== yaw || model.pitch !== pitch) {
+            const c = Math.cos(yaw), s = Math.sin(yaw), a = Math.cos(pitch), b = Math.sin(pitch);
+            model.yaw = yaw;
+            model.pitch = pitch;
+            model.view = new Float32Array([c,b*s,-a*s, 0,a,b, s,-b*c,a*c]);
+            model.size = projectedSize(model.points,model.view,model.height);
+        }
+        const view = model.view, [w,h] = model.size;
+        const palette = model.evaluate?.(motion,time,blend);
         const aspect = width / height;
-        const scale = 2 * zoom * Math.min(0.86 / Math.max(1,h), 0.94 * aspect / w);
+        let center = model.center;
+        let scale = 2 * zoom * Math.min(0.86 / Math.max(1,h), 0.94 * aspect / w);
+        if (close && model.portrait && model.head >= 0) {
+            // 将绑定姿势的头部中心跟随同一帧的头骨变换。停在原始姿势时直接使用标定点。
+            const {point, span} = model.portrait;
+            const idx = model.head*16;
+            center = palette ? point.map((_,i) => palette[idx+i]*point[0] + palette[idx+4+i]*point[1]
+                + palette[idx+8+i]*point[2] + palette[idx+12+i]) : point;
+            scale = 2 * zoom * model.height * Math.min(1,aspect) / span;
+        }
         function render(pass, u, depthPass) {
             gl.useProgram(pass);
+            gl.uniform1i(u.skinned,!!palette);
+            if (palette) gl.uniformMatrix4fv(u["bones[0]"],false,palette);
             gl.uniformMatrix3fv(u.view,false,view);
-            gl.uniform3fv(u.center,model.center);
+            gl.uniform3fv(u.center,center);
             gl.uniform1f(u.inverseHeight,1/model.height);
             gl.uniform1i(u.depthPass,depthPass);
             gl.uniform3f(u.scale,scale/aspect,scale,-1);

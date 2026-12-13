@@ -16,12 +16,20 @@ const characters = {
   },
 };
 const paths = {
+  portrait:'M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M8 10a4 4 0 1 0 8 0 4 4 0 1 0-8 0M6 18q6-8 12 0',
+  idle:'M15 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 15l2-4 5-1 5 1 2 4m-10-4v5l-1 6m7-11v5l1 6M9 16h6',
+  walk:'M16 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0M5 12l2-3 5-1 4 4 4 1m-8-5-2 6 5 3 1 5m-6-8-2 5-4 2',
+  run:'M20 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0M6 8l4-2 5 2 2 5 5-2m-7-3-5 6 6 2-3 6m-3-8-4 3-4-3M2 11h4',
+  pose:'M14 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0M2 7l7 2h6l7-2M9 9l1 6-3 7m8-13-1 6 3 7m-7-7h4',
+  pause:'M7 5h3v14H7zM14 5h3v14h-3z',
+  play:'M7 4l12 8-12 8z',
   rotate:'M20 11a8 8 0 1 1-2.5-5.8L20 8m0-6v6h-6M9 9l5 3-5 3z',
   stop:'M20 11a8 8 0 1 1-2.5-5.8L20 8m0-6v6h-6M10 10v4m4-4v4',
   reset:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
   plus:'M5 12h14M12 5v14', minus:'M5 12h14',
   expand:'M5 19 19 5M6 5h13v13',
 };
+const motions = {idle:'待机', walk:'走路', run:'跑步', pose:'原始姿势'};
 function icon(name) {
   return '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[name] + '"/></svg>';
 }
@@ -46,55 +54,124 @@ function mount(host) {
       <div class="platform">
         <div class="orbit"></div>
         <div class="floor"></div>
-        <img class="poster" alt="${name}全身渲染图" src="${asset(id+'.webp')}">
+        <img class="poster" alt="${name}全身渲染图" src="${asset(id+'.webp?v=rig1')}">
         <canvas tabindex="0" aria-label="${name} 3D 模型，方向键旋转，加减键缩放，Home 键复位"></canvas>
+        <button type="button" data-act="portrait" aria-pressed="false" hidden>${icon('portrait')}<span>面部特写</span></button>
         <span class="loading" role="status">正在加载 3D 模型…</span>
       </div>
       <div class="toolbar">
-        <span class="how">拖动旋转 · 滚轮或双指缩放</span>
-        <div class="buttons">
+        <div class="buttons motions" role="group" aria-label="${name}动作">
+          ${Object.entries(motions).map(([key, label]) =>
+            `<button type="button" data-motion="${key}" aria-pressed="${key === 'idle'}">${icon(key)}${label}</button>`
+          ).join('')}
+        </div>
+        <div class="buttons playback" role="group" aria-label="动作播放">
+          <button type="button" data-act="pause" aria-label="暂停动作" title="暂停动作">${icon('pause')}<span>暂停</span></button>
+          <select aria-label="动作速度" title="动作速度">
+            <option value=".5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="1.5">1.5×</option>
+            <option value="2">2×</option>
+          </select>
+        </div>
+        <div class="buttons camera" role="group" aria-label="视角控制">
           <button type="button" data-act="rotate" aria-label="自动旋转" title="自动旋转" aria-pressed="false">${icon('rotate')}<span>自动旋转</span></button>
           <button type="button" data-act="minus" aria-label="缩小" title="缩小">${icon('minus')}</button>
           <button type="button" data-act="plus" aria-label="放大" title="放大">${icon('plus')}</button>
           <button type="button" data-act="reset" title="恢复视角" aria-label="恢复视角">${icon('reset')}<span>复位</span></button>
         </div>
+        <span class="how">拖动旋转 · 滚轮或双指缩放</span>
       </div>
     </div>`;
   const canvas = host.querySelector('canvas');
   const message = host.querySelector('.loading');
   const spin = host.querySelector('[data-act=rotate]');
-  const buttons = host.querySelectorAll('button');
+  const portrait = host.querySelector('[data-act=portrait]');
+  const pause = host.querySelector('[data-act=pause]');
+  const speed = host.querySelector('.playback select');
+  const choices = host.querySelectorAll('[data-motion]');
+  const buttons = host.querySelectorAll('[data-act]');
   const pointers = new Map();
   let viewer, frame, lastTime, drawn = false, onScreen = false;
-  const view = { yaw: 0, pitch: 0, zoom: 1 };
+  let rigged = false, paused = false, spinning = false, transition = 0;
+  const view = { yaw: 0, pitch: 0, zoom: 1, motion:'idle', time:0 };
+  const playing = () => rigged && !paused && view.motion !== 'pose';
+  const animating = () => spinning || playing() || (view.blend && !paused);
+  const visible = () => drawn && onScreen && !document.hidden && (!panel || panel.open);
   function draw() {
-    if (drawn && canvas.clientWidth && canvas.clientHeight) viewer.draw(view);
-  }
-  function animate(t) {
-    view.yaw += Math.min(60, t - lastTime) * .00055;
-    lastTime = t;
-    draw();
-    frame = requestAnimationFrame(animate);
-  }
-  function updateSpin() {
-    cancelAnimationFrame(frame);
-    if (drawn && onScreen && !document.hidden && spin.getAttribute('aria-pressed') === 'true') {
-      lastTime = performance.now();
-      frame = requestAnimationFrame(animate);
+    if (!visible() || !canvas.clientWidth || !canvas.clientHeight) return;
+    try {
+      viewer.draw(view);
+    } catch {
+      showPoster();
     }
   }
+  function animate(t) {
+    frame = null;
+    if (!visible()) return;
+    const dt = clamp((t - lastTime) / 1000, 0, .1);
+    lastTime = t;
+    if (spinning) view.yaw += dt * .55;
+    if (playing()) view.time += dt * Number(speed.value);
+    if (view.blend && !paused) {
+      transition = Math.min(1, transition + dt / .22);
+      view.blend.weight = transition * transition * (3 - 2 * transition);
+      if (transition === 1) delete view.blend;
+    }
+    draw();
+    if (drawn && animating()) frame = requestAnimationFrame(animate);
+  }
+  function updateLoop() {
+    cancelAnimationFrame(frame);
+    frame = null;
+    if (visible()) {
+      draw();
+      if (drawn && animating()) {
+        lastTime = performance.now();
+        frame = requestAnimationFrame(animate);
+      }
+    }
+  }
+  function updatePlayback() {
+    choices.forEach(btn => {
+      btn.disabled = !drawn || !rigged;
+      btn.setAttribute('aria-pressed', String(btn.dataset.motion === view.motion));
+    });
+    pause.disabled = speed.disabled = !drawn || !rigged || view.motion === 'pose';
+    const label = paused ? '继续' : '暂停';
+    pause.title = label + '动作';
+    pause.setAttribute('aria-label', pause.title);
+    pause.querySelector('span').textContent = label;
+    pause.querySelector('path').setAttribute('d', paused ? paths.play : paths.pause);
+    updateLoop();
+  }
+  for (const btn of choices) btn.onclick = () => {
+    const next = btn.dataset.motion;
+    if (view.motion !== next) {
+      view.blend = {motion:view.motion, time:view.time, weight:0};
+      transition = 0;
+      view.motion = next;
+      view.time = 0;
+    }
+    paused = false;
+    updatePlayback();
+  };
   function setSpin(active) {
+    spinning = active;
     spin.setAttribute('aria-pressed', String(active));
     spin.title = active ? '暂停旋转' : '自动旋转';
     spin.querySelector('span').textContent = spin.title;
     spin.querySelector('path').setAttribute('d', active ? paths.stop : paths.rotate);
-    updateSpin();
+    updateLoop();
   }
-  function reset() {
+  function frameSubject(close) {
+    Object.assign(view, { yaw:0, pitch:0, zoom:1, close });
+    portrait.setAttribute('aria-pressed',String(close));
+    portrait.querySelector('span').textContent = close ? '返回全身' : '面部特写';
+    host.classList.toggle('close-up',close);
     setSpin(false);
-    Object.assign(view, { yaw:0, pitch:0, zoom:1 });
-    draw();
   }
+  function reset() { frameSubject(false); }
   function adjust(dx, dy, factor = 1) {
     view.yaw += dx;
     view.pitch = clamp(view.pitch + dy, -1.18, 1.18);
@@ -102,18 +179,20 @@ function mount(host) {
     draw();
   }
   const actions = {
-    rotate: () => setSpin(spin.getAttribute('aria-pressed') !== 'true'),
+    portrait: () => frameSubject(!view.close),
+    pause: () => { paused = !paused; updatePlayback(); },
+    rotate: () => setSpin(!spinning),
     minus: () => adjust(0,0,1/1.15), plus: () => adjust(0,0,1.15), reset,
   };
   for (const btn of buttons) btn.onclick = actions[btn.dataset.act];
   new ResizeObserver(draw).observe(canvas);
   new IntersectionObserver(entries => {
-    onScreen = entries[0].isIntersecting;
-    updateSpin();
+    onScreen = entries.at(-1).isIntersecting;
+    updateLoop();
   }).observe(canvas);
-  document.addEventListener('visibilitychange', updateSpin);
+  document.addEventListener('visibilitychange', updateLoop);
   panel?.addEventListener('toggle', () => {
-    if (panel.open) draw();
+    if (panel.open) updateLoop();
     else setSpin(false);
   });
 
@@ -149,26 +228,47 @@ function mount(host) {
     drawn = active;
     host.classList.toggle('ready',active);
     buttons.forEach(b => b.disabled = !active);
+    portrait.hidden = !active || !rigged;
     message.hidden = active;
     if (!active) setSpin(false);
+    updatePlayback();
+  }
+  function showPoster() {
+    showInteractive(false);
+    message.textContent = '当前显示静态渲染图';
   }
   async function load() {
+    message.textContent = '正在加载 3D 模型…';
     showInteractive(false);
     try {
-      const { createRenderer } = await import('./renderer.mjs');
+      const { createRenderer } = await import('./renderer.mjs?v=rig1');
       viewer = createRenderer(canvas);
-      await viewer.load(asset(id+'.glb'));
+      try {
+        await viewer.load(asset(id+'-rig.glb'));
+        rigged = true;
+        if (single && new URLSearchParams(location.search).get('view') === 'face') frameSubject(true);
+      } catch {
+        // 杜宇的旧模型尚未校正面部，加载失败时仅展示修复后的全身渲染图。
+        if (id === 'duyu') return showPoster();
+        // 其他两人的旧版资源仍可旋转和缩放。
+        await viewer.load(asset(id+'.glb'));
+        rigged = false;
+        reset();
+        delete view.blend;
+        view.motion = 'pose';
+      }
       showInteractive(true);
-      draw();
+      if (drawn && !rigged) {
+        message.textContent = '当前模型仅支持查看原始姿势';
+        message.hidden = false;
+      }
     } catch {
-      showInteractive(false);
-      message.textContent = '当前显示静态渲染图';
+      showPoster();
     }
   }
   canvas.addEventListener('webglcontextlost', e => {
     e.preventDefault();
-    showInteractive(false);
-    message.textContent = '当前显示静态渲染图';
+    showPoster();
   });
   canvas.addEventListener('webglcontextrestored', load);
   load();
