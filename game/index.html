@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#10191d">
   <title>星际宝探 · 市场星主线预览</title>
   <link rel="stylesheet" href="./game.css">
+  <link rel="stylesheet" href="./characters/viewer.css">
 </head>
 <body>
   <header class="masthead">
@@ -26,11 +27,33 @@
       </div>
     </div>
 
-    <details class="character-model" style="margin:0 0 1.25rem;border:1px solid #36484d;border-radius:.75rem;background:#18262c;overflow:hidden">
-      <summary style="cursor:pointer;padding:1rem;font-weight:700;color:#ffe09d">小貘 3D 模型 · 点击展开预览</summary>
-      <iframe src="./xiaomo-a2bbd5c1/" title="小貘 3D 模型预览，可拖动旋转和缩放" loading="lazy" style="display:block;width:100%;height:min(75vh,48rem);min-height:32rem;border:0"></iframe>
-      <p style="margin:.7rem 1rem 1rem;font-size:.9rem"><a href="./xiaomo-a2bbd5c1/">在独立页面打开大画面</a></p>
-    </details>
+    <section class="figures" aria-label="角色模型展示">
+      <details class="figure" id="duyu">
+        <summary>
+          <img src="./characters/models/duyu-face.webp" alt="" width="82" height="82">
+          <strong>杜宇</strong><span class="identity">少年船长</span>
+          <span class="model-label">3D 模型</span><span class="view-label"></span>
+        </summary>
+        <div class="display" data-model="duyu"></div>
+      </details>
+      <details class="figure" id="dakui">
+        <summary>
+          <img src="./characters/models/dakui-face.webp" alt="" width="82" height="82">
+          <strong>大魁</strong><span class="identity">魔术师</span>
+          <span class="model-label">3D 模型</span><span class="view-label"></span>
+        </summary>
+        <div class="display" data-model="dakui"></div>
+      </details>
+      <details class="figure" id="xiaomo">
+        <summary>
+          <img src="./characters/models/xiaomo-face.webp" alt="" width="82" height="82">
+          <strong>小貘</strong><span class="identity">机甲太空熊猫</span>
+          <span class="model-label">3D 模型</span><span class="view-label"></span>
+        </summary>
+        <div class="display" data-model="xiaomo"></div>
+      </details>
+    </section>
+    <script type="module" src="./characters/viewer.mjs"></script>
 
     <div class="game-layout">
       <section class="exploration" id="exploration" aria-label="市场星探索地图">

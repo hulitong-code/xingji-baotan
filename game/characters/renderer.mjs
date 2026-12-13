@@ -1,0 +1,410 @@
+// 展厅使用已应用节点变换的单网格静态 GLB，光照和阴影都在观察空间计算。
+const vertex = `#version 300 es
+layout(location=0) in vec3 position;
+layout(location=1) in vec3 normal;
+layout(location=2) in vec2 uv;
+uniform mat3 view;
+uniform vec3 center, scale;
+uniform float inverseHeight;
+uniform bool depthPass;
+out vec3 N, shadowPosition, viewPosition;
+out vec2 st;
+
+void main() {
+    vec3 p = view * ((position - center) * inverseHeight);
+    viewPosition = p;
+    N = view * normal;
+    st = uv;
+    vec3 light = normalize(vec3(-0.84, 1.13, 1.0));
+    vec3 right = normalize(cross(vec3(0,1,0), light));
+    vec3 up = cross(light, right);
+    vec3 q = vec3(dot(p,right), dot(p,up), -dot(p,light)) * 1.42;
+    shadowPosition = q * 0.5 + 0.5;
+    gl_Position = vec4(depthPass ? q : p * scale, 1.0);
+}`;
+
+const fragment = `#version 300 es
+precision highp float;
+precision highp sampler2DShadow;
+in vec3 N, shadowPosition, viewPosition;
+in vec2 st;
+uniform highp sampler2D albedo, materialMap, normalMap;
+uniform sampler2DShadow shadowMap;
+uniform vec3 color, emission;
+uniform float metal, rough, normalScale;
+out vec4 pixel;
+
+float visibility(float cosine) {
+    // 根据表面斜率偏移采样深度，减少自阴影条纹。
+    float bias = 0.00038 + 0.0015 * (1.0 - cosine);
+    float result = 0.0;
+    for (int i=-1; i<=1; ++i) {
+        for (int j=-1; j<=1; ++j) {
+            vec3 lookup = shadowPosition + vec3(vec2(i,j) * (1.28 / 1024.0), -bias);
+            result += texture(shadowMap, lookup);
+        }
+    }
+    return result / 9.0;
+}
+
+vec3 mappedNormal(vec3 n) {
+    if (normalScale == 0.0) return n;
+    // 从位置和纹理坐标的屏幕导数恢复切线基，保留镜像的手性。
+    vec3 dx = dFdx(viewPosition), dy = dFdy(viewPosition);
+    vec2 a = dFdx(st), b = dFdy(st);
+    vec3 detail = texture(normalMap, st).xyz * 2.0 - 1.0;
+    float determinantUV = a.x*b.y - a.y*b.x;
+    if (abs(determinantUV) < 1e-12) return n;
+    vec3 t = (dx*b.y - dy*a.y) * sign(determinantUV);
+    t -= n*dot(n,t);
+    if (dot(t,t) < 1e-24) return n;
+    t = normalize(t);
+    vec3 bitangent = cross(n,t);
+    if (dot(bitangent,dy*a.x-dx*b.x)*sign(determinantUV) < 0.0) bitangent *= -1.0;
+    return normalize(n*max(0.01,detail.z) + normalScale*(t*detail.x + bitangent*detail.y));
+}
+
+vec3 highlight(vec3 n, vec3 l, vec3 f0, float r) {
+    // GGX 高光加入柔光箱的角宽，抑制细小金属边缘旋转时的闪烁。
+    vec3 h = normalize(l + vec3(0,0,1));
+    float nl = max(dot(n,l),0.0), nv = max(n.z,0.045);
+    float nh = max(dot(n,h),0.0);
+    float a2 = min(1.0, r*r*r*r + 0.009);
+    float d = nh*nh*(a2-1.0) + 1.0;
+    float distribution = a2 / (3.14159*d*d);
+    float k = (r+1.0)*(r+1.0)*0.125;
+    float masking = 0.25 / (mix(nl,1.0,k)*mix(nv,1.0,k));
+    vec3 fresnel = f0 + (1.0-f0)*pow(max(0.0,1.0-h.z),5.0);
+    return fresnel * (distribution*masking*nl);
+}
+
+vec3 studio(vec3 n, float r) {
+    // 反射向量投向顶部柔光箱和两侧竖灯带。粗糙表面反射更宽、更弱。
+    vec3 v = reflect(vec3(0,0,-1),n);
+    float blur = r*r*0.38;
+    float top = smoothstep(0.64-blur,0.82+blur,v.y);
+    float strips = 1.0-smoothstep(0.035,0.125+blur,abs(abs(v.x)-0.84));
+    strips *= smoothstep(-0.56,-0.22,v.y) * smoothstep(-0.34,0.20,v.z);
+    vec3 tint = mix(vec3(1.0,0.83,0.68),vec3(0.54,0.79,1.0),smoothstep(-0.3,0.3,v.x));
+    return vec3(0.115,0.13,0.16) + (1.0-r*0.85) *
+           (vec3(1.16,1.23,1.36)*top + 2.5*tint*strips);
+}
+
+vec3 displayColor(vec3 rgb) {
+    // 在线性空间压缩亮部，让白色装甲保留层次。
+    vec3 x = max(rgb - 0.54, 0.0);
+    vec3 c = min(rgb, 0.54) + 0.46 * x / (x + 0.46);
+    return mix(12.92*c, 1.055*pow(c,vec3(1.0/2.4))-0.055,
+               greaterThan(c,vec3(0.0031308)));
+}
+
+void main() {
+    // 正交镜头朝向负 Z，按视线修正反向网格的法线。
+    vec3 surface = normalize(N);
+    if (surface.z < 0.0) surface = -surface;
+    vec3 n = normalize(mix(surface,mappedNormal(surface),0.52));
+    vec3 base = color * texture(albedo,st).rgb;
+    vec2 factors = texture(materialMap,st).gb;
+    float r = clamp(rough*factors.x,0.38,1.0);
+    float m = clamp(metal*factors.y,0.0,1.0);
+    vec3 key = normalize(vec3(-0.84, 1.13, 1.0));
+    vec3 fill = normalize(vec3(1.0, 0.32, 0.67));
+    vec3 back = normalize(vec3(0.67, 0.72, -0.42));
+    vec3 warm = vec3(1.0,0.875,0.75);
+    vec3 cool = vec3(0.62,0.82,1.0);
+    float k = max(dot(n,key), 0.0);
+    float shade = visibility(max(dot(surface,key),0.0));
+    float edge = pow(1.0 - clamp(n.z,0.0,1.0), 2.4);
+    float rim = max(dot(n,back), 0.0);
+    vec3 bounce = mix(vec3(0.31,0.276,0.285),vec3(0.42,0.47,0.56),0.5+0.5*n.y);
+    vec3 soft = bounce + warm * (1.13*k*shade)
+              + cool * (0.46*max(dot(n,fill),0.0) + 0.62*rim);
+    vec3 f0 = mix(vec3(0.037), base, m);
+    vec3 spec = warm * 2.05 * highlight(n,key,f0,r)*shade
+              + cool * (0.74*highlight(n,fill,f0,r) + 2.0*highlight(n,back,f0,r));
+    vec3 env = studio(n,r) * (f0 + (1.0-f0)*edge*(1.0-r)*0.36);
+    // 三段漫反射与少量柔光混合，避免高光盖住手绘的眼睛和衣物纹理。
+    float bands = 0.61 + 0.26*smoothstep(0.04,0.16,k*shade)
+                 + 0.25*smoothstep(0.52,0.62,k*shade);
+    vec3 ink = mix(vec3(bands),soft,0.35);
+    vec3 lit = base * ink * (1.0 - 0.55*m) * (0.85+0.15*shade)
+             + spec * 0.40 + env * mix(0.09,0.82,m) * (0.55+0.45*shade)
+             + edge * (cool*(0.016+0.16*rim) + warm*max(-n.x,0.0)*0.035)
+             + emission;
+    pixel = vec4(displayColor(lit),1.0);
+}`;
+
+function parseGlb(bytes) {
+    const header = new DataView(bytes);
+    const word = offset => header.getUint32(offset, true);
+    if (word(0) !== 0x46546c67 || word(4) !== 2 || word(8) !== bytes.byteLength ||
+        word(16) !== 0x4e4f534a) throw new Error("Invalid GLB header");
+    const end = 20 + word(12);
+    if (word(end + 4) !== 0x004e4942) throw new Error("Missing GLB binary data");
+    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 20, word(12))));
+    const binary = new Uint8Array(bytes, end + 8, word(end));
+    const parts = json.meshes[0].primitives;
+    const min = [Infinity, Infinity, Infinity], max = min.map(x => -x);
+    for (const part of parts) {
+        const bounds = json.accessors[part.attributes.POSITION];
+        for (let i = 0; i < 3; ++i) {
+            min[i] = Math.min(min[i], bounds.min[i]);
+            max[i] = Math.max(max[i], bounds.max[i]);
+        }
+    }
+    const center = min.map((v,i) => (v + max[i]) / 2);
+    const height = max[1] - min[1];
+    if (!(height > 0 && center.every(Number.isFinite))) throw new Error("Invalid GLB bounds");
+    const images = (json.images || []).map(image => {
+        const {byteOffset = 0, byteLength} = json.bufferViews[image.bufferView];
+        return new Blob([binary.subarray(byteOffset, byteOffset + byteLength)], {type: image.mimeType});
+    });
+    return {json, binary, parts, images, center, height};
+}
+
+function program(gl, source) {
+    const result = gl.createProgram();
+    try {
+        for (const [type, text] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, source]]) {
+            const shader = gl.createShader(type);
+            gl.attachShader(result, shader);
+            gl.deleteShader(shader);
+            // 避免部分驱动拒绝着色器注释中的中文字符。
+            gl.shaderSource(shader, text.replace(/\/\/[^\n]*/g, ""));
+            gl.compileShader(shader);
+            if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+                throw new Error(gl.getShaderInfoLog(shader) || "Shader compilation failed");
+            }
+        }
+        gl.linkProgram(result);
+        if (!gl.getProgramParameter(result, gl.LINK_STATUS)) {
+            throw new Error(gl.getProgramInfoLog(result) || "Shader linking failed");
+        }
+        return result;
+    } catch (error) {
+        gl.deleteProgram(result);
+        throw error;
+    }
+}
+
+// 用实际顶点的投影计算取景范围，避免围巾、手杖等配件在窄屏中被裁掉。
+function projectedSize(points, view, height) {
+    let x = 0, y = 0;
+    for (let i = 0; i < points.length; i += 3) {
+        const a = points[i], b = points[i+1], c = points[i+2];
+        x = Math.max(x, Math.abs(view[0]*a + view[3]*b + view[6]*c));
+        y = Math.max(y, Math.abs(view[1]*a + view[4]*b + view[7]*c));
+    }
+    return [2*x/height, 2*y/height];
+}
+
+export function createRenderer(canvas) {
+    const gl = canvas.getContext("webgl2", {alpha: true, antialias: true, depth: true});
+    if (!gl) throw new Error("WebGL 2 unavailable");
+    function check() {
+        if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw new Error("Character render failed");
+    }
+    const main = program(gl, fragment);
+    const depth = program(gl, `#version 300 es
+        precision highp float;
+        void main() {}`);
+    function uniforms(pass, names) {
+        return Object.fromEntries(names.split(" ").map(name => [name, gl.getUniformLocation(pass,name)]));
+    }
+    const shared = "view center inverseHeight depthPass scale";
+    const lit = uniforms(main, shared + " color emission metal rough normalScale shadowMap albedo materialMap normalMap");
+    const shadow = uniforms(depth, shared);
+    const target = gl.createFramebuffer();
+    const map = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, map);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 1024, 1024);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, map, 0);
+    gl.drawBuffers([gl.NONE]);
+    gl.readBuffer(gl.NONE);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+        throw new Error("Shadow framebuffer unavailable");
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.activeTexture(gl.TEXTURE0);
+    const white = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, white);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
+    gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.clearColor(0,0,0,0);
+    check();
+
+    function upload({json, binary, parts, center, height}, images) {
+        const buffers = [], textures = [], arrays = [];
+        function release() {
+            arrays.forEach(vao => gl.deleteVertexArray(vao));
+            buffers.forEach(buf => gl.deleteBuffer(buf));
+            textures.forEach(tex => gl.deleteTexture(tex));
+        }
+        function buffer(target, data) {
+            const handle = gl.createBuffer();
+            buffers.push(handle);
+            gl.bindBuffer(target, handle);
+            gl.bufferData(target, data, gl.STATIC_DRAW);
+        }
+        function accessor(id) {
+            const a = json.accessors[id];
+            const b = json.bufferViews[a.bufferView];
+            return {count: a.count, type: a.componentType, offset: (b.byteOffset || 0) + (a.byteOffset || 0)};
+        }
+        try {
+            // 颜色贴图由采样器自动转为线性值，法线与材质通道保持原数值。
+            const cache = new Map();
+            function texture(info, format = gl.RGBA8) {
+                if (!info) return white;
+                const source = json.textures[info.index].source;
+                const key = source + ":" + format;
+                if (cache.has(key)) return cache.get(key);
+                const tex = gl.createTexture();
+                textures.push(tex);
+                gl.bindTexture(gl.TEXTURE_2D, tex);
+                gl.texImage2D(gl.TEXTURE_2D,0,format,gl.RGBA,gl.UNSIGNED_BYTE,images[source]);
+                gl.generateMipmap(gl.TEXTURE_2D);
+                cache.set(key,tex);
+                return tex;
+            }
+            const total = parts.reduce((sum,p) => sum + json.accessors[p.attributes.POSITION].count,0);
+            const points = new Float32Array(total * 3);
+            let cursor = 0;
+            const draws = parts.map(part => {
+                const vao = gl.createVertexArray();
+                arrays.push(vao);
+                gl.bindVertexArray(vao);
+                // 导出模型的位置、法线和纹理坐标均为紧密排列的浮点数组。
+                for (const [loc, name, size] of [[0,"POSITION",3],[1,"NORMAL",3],[2,"TEXCOORD_0",2]]) {
+                    if (name === "TEXCOORD_0" && !(name in part.attributes)) continue;
+                    const {offset,count,type} = accessor(part.attributes[name]);
+                    if (type !== gl.FLOAT) throw new Error("Unsupported vertex format");
+                    const values = new Float32Array(binary.buffer, binary.byteOffset + offset, count*size);
+                    if (loc === 0) {
+                        for (let i = 0; i < values.length; i++) points[cursor++] = values[i] - center[i%3];
+                    }
+                    buffer(gl.ARRAY_BUFFER, values);
+                    gl.enableVertexAttribArray(loc);
+                    gl.vertexAttribPointer(loc,size,type,false,0,0);
+                }
+                const {offset,count,type} = accessor(part.indices);
+                const size = type === gl.UNSIGNED_INT ? 4 : type === gl.UNSIGNED_SHORT ? 2 : 0;
+                if (!size) throw new Error("Unsupported index format");
+                buffer(gl.ELEMENT_ARRAY_BUFFER, binary.subarray(offset,offset+count*size));
+                const material = json.materials[part.material];
+                const pbr = material.pbrMetallicRoughness;
+                const strength = material.extensions?.KHR_materials_emissive_strength?.emissiveStrength ?? 1;
+                return {
+                    vao, count, type,
+                    albedo: texture(pbr.baseColorTexture,gl.SRGB8_ALPHA8),
+                    materialMap: texture(pbr.metallicRoughnessTexture),
+                    normalMap: texture(material.normalTexture),
+                    normalScale: material.normalTexture ? (material.normalTexture.scale ?? 1) : 0,
+                    color: pbr.baseColorFactor?.slice(0,3) ?? [1,1,1],
+                    rough: pbr.roughnessFactor ?? 1,
+                    metal: pbr.metallicFactor ?? 1,
+                    emission: (material.emissiveFactor ?? [0,0,0]).map(v => v*strength)
+                };
+            });
+            gl.bindVertexArray(null);
+            check();
+            return {draws, center, height, points, release};
+        } catch (error) {
+            release();
+            throw error;
+        }
+    }
+
+    let pending, model;
+    async function load(url) {
+        pending?.abort();
+        const request = pending = new AbortController();
+        const {signal} = request;
+        const images = [];
+        try {
+            const response = await fetch(url, {signal});
+            if (!response.ok) throw new Error("GLB request failed: " + response.status);
+            const data = parseGlb(await response.arrayBuffer());
+            for (const image of data.images) {
+                if (signal.aborted) return false;
+                images.push(await createImageBitmap(image, {colorSpaceConversion:"none", premultiplyAlpha:"none"}));
+            }
+            if (signal.aborted) return false;
+            const next = upload(data,images);
+            model?.release();
+            model = next;
+            return true;
+        } catch (error) {
+            if (signal.aborted) return false;
+            throw error;
+        } finally {
+            images.forEach(image => image.close());
+            if (pending === request) pending = null;
+        }
+    }
+
+    function draw({yaw = 0, pitch = 0, zoom = 1} = {}) {
+        if (!model) return;
+        const ratio = Math.min(2, Math.max(1.5, window.devicePixelRatio),
+            2048 / Math.max(canvas.clientWidth,canvas.clientHeight,1));
+        const width = Math.max(1, Math.round(canvas.clientWidth * ratio));
+        const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        const c = Math.cos(yaw), s = Math.sin(yaw), a = Math.cos(pitch), b = Math.sin(pitch);
+        const view = [c,b*s,-a*s, 0,a,b, s,-b*c,a*c];
+        const [w,h] = projectedSize(model.points,view,model.height);
+        const aspect = width / height;
+        const scale = 2 * zoom * Math.min(0.86 / Math.max(1,h), 0.94 * aspect / w);
+        function render(pass, u, depthPass) {
+            gl.useProgram(pass);
+            gl.uniformMatrix3fv(u.view,false,view);
+            gl.uniform3fv(u.center,model.center);
+            gl.uniform1f(u.inverseHeight,1/model.height);
+            gl.uniform1i(u.depthPass,depthPass);
+            gl.uniform3f(u.scale,scale/aspect,scale,-1);
+            if (!depthPass) {
+                gl.uniform1i(u.shadowMap,1);
+                gl.uniform1i(u.albedo,0);
+                gl.uniform1i(u.materialMap,2);
+                gl.uniform1i(u.normalMap,3);
+            }
+            for (const part of model.draws) {
+                gl.bindVertexArray(part.vao);
+                if (!depthPass) {
+                    gl.uniform3fv(u.color,part.color);
+                    gl.uniform3fv(u.emission,part.emission);
+                    gl.uniform1f(u.metal,part.metal);
+                    gl.uniform1f(u.rough,part.rough);
+                    gl.uniform1f(u.normalScale,part.normalScale);
+                    gl.activeTexture(gl.TEXTURE2);
+                    gl.bindTexture(gl.TEXTURE_2D,part.materialMap);
+                    gl.activeTexture(gl.TEXTURE3);
+                    gl.bindTexture(gl.TEXTURE_2D,part.normalMap);
+                    gl.activeTexture(gl.TEXTURE0);
+                    gl.bindTexture(gl.TEXTURE_2D,part.albedo);
+                }
+                gl.drawElements(gl.TRIANGLES,part.count,part.type,0);
+            }
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER,target);
+        gl.viewport(0,0,1024,1024);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        render(depth,shadow,true);
+        gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+        gl.viewport(0,0,width,height);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        render(main,lit,false);
+        gl.bindVertexArray(null);
+        check();
+    }
+    return {load,draw};
+}
