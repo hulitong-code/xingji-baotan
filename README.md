@@ -63,6 +63,8 @@ python3 -m http.server 8000
 - 进度保存在浏览器 `localStorage`，右上角「重新开始」可随时清空本章进度。
 - 玩法与设计细节见 [`docs/第一章-市场星.md`](docs/第一章-市场星.md)。
 
+![第一章「市场星」游戏画面](docs/assets/chapter-01-preview.jpg)
+
 ### 地图版本
 
 - **初版**：第一章「市场星」正式地图，游戏内使用；
