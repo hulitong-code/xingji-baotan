@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111b24">
+  <meta name="description" content="星际宝探 · 游戏开发中">
+  <title>星际宝探 · 游戏开发中</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+      color: #fff8ec;
+      background: #111b24;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main {
+      position: relative;
+      display: grid;
+      min-height: 100vh;
+      min-height: 100svh;
+      place-items: end start;
+      isolation: isolate;
+      padding: clamp(1.5rem, 6vw, 6rem);
+    }
+    .map {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 48% center;
+      z-index: -2;
+    }
+    main::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(0deg, #0b141d 0%, #0b141dbd 16%, transparent 62%);
+      z-index: -1;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(3rem, 10vw, 8rem);
+      line-height: 1.07;
+      letter-spacing: .08em;
+      text-shadow: 0 .06em .24em #090f17bb;
+    }
+    p {
+      margin: 1rem 0 0;
+      font-size: clamp(1rem, 2vw, 1.4rem);
+      letter-spacing: .18em;
+      font-weight: 600;
+      color: #ffe1ad;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <img class="map" src="./云岬星-原创地图.png" alt="" width="1672" height="941" fetchpriority="high">
+    <div>
+      <h1>星际宝探</h1>
+      <p>游戏开发中</p>
+    </div>
+  </main>
+</body>
+</html>
