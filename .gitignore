@@ -45,3 +45,13 @@ coverage/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# ---- 本项目本地专用 ----
+# 书籍正文整理稿与插画扫描件（第三方版权素材，仅本地参考，不入库）
+第*章.docx
+书中插画/
+书中插画.zip
+
+# 本地密钥（建模工具 API Key 等）
+*.env
+~$*

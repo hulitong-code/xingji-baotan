@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070a11">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="./assets/logo-mark.svg" type="image/svg+xml">
+  <meta name="description" content="探索《星际宝探》的市场星地图概念预览。">
+  <title>市场星地图预览 · 三剑客 THREE SWORDSMEN</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="https://3swordsmen.com/" aria-label="返回三剑客网站">
+      <span class="brand-icon" aria-hidden="true"><img src="./assets/logo-mark.svg" alt=""></span>
+      <span><strong>三剑客</strong><small>THREE SWORDSMEN</small></span>
+    </a>
+    <div class="top-center"><span class="status-dot"></span>星际宝探 <span class="top-separator">/</span> <span class="muted">市场星</span></div>
+    <div class="top-right"><span class="preview-badge">概念预览</span><a class="home-link" href="https://3swordsmen.com/">返回主站</a></div>
+  </header>
+  <main class="layout">
+    <aside class="sidebar" aria-label="市场星介绍与地点">
+      <div class="sidebar-scroll">
+        <div class="eyebrow"><span>星际坐标</span><i></i><span>MARKET STAR</span></div>
+        <h1>市场星</h1>
+        <p class="intro">热闹的星际交易之地。穿过人潮与小巷，一段寻宝冒险正从这里展开。</p>
+        <div class="tags"><span>开放世界</span><span>星际交易</span><span>探索概念</span></div>
+        <div class="divider"></div>
+        <div class="section-head"><div><span class="section-kicker">DESTINATIONS</span><h2>探索地点</h2></div><span class="count">06</span></div>
+        <p class="section-description">选择地点，查看地图上的位置。</p>
+        <nav class="locations" aria-label="地点列表">
+          <button class="location active" data-location="market" type="button" aria-pressed="true"><span class="location-icon">✦</span><span class="location-copy"><strong>中央市场</strong><small>繁忙的交易中心</small></span><span class="loc-number">01</span></button>
+          <button class="location" data-location="harbor" type="button" aria-pressed="false"><span class="location-icon">✧</span><span class="location-copy"><strong>飞船港口</strong><small>应龙号的停靠地</small></span><span class="loc-number">02</span></button>
+          <button class="location" data-location="bar" type="button" aria-pressed="false"><span class="location-icon">◈</span><span class="location-copy"><strong>旧酒吧</strong><small>小巷中的情报角落</small></span><span class="loc-number">03</span></button>
+          <button class="location" data-location="safehouse" type="button" aria-pressed="false"><span class="location-icon">⌂</span><span class="location-copy"><strong>大魁安全屋</strong><small>藏身与秘密通道</small></span><span class="loc-number">04</span></button>
+          <button class="location" data-location="shop" type="button" aria-pressed="false"><span class="location-icon">◇</span><span class="location-copy"><strong>旧物回收店</strong><small>一场交易的幕后</small></span><span class="loc-number">05</span></button>
+          <button class="location" data-location="building" type="button" aria-pressed="false"><span class="location-icon">▤</span><span class="location-copy"><strong>废旧居民楼</strong><small>俯瞰街区的观察点</small></span><span class="loc-number">06</span></button>
+        </nav>
+        <div class="detail" aria-live="polite"><span class="detail-line"></span><div><span class="detail-label">当前地点</span><strong id="detail-name">中央市场</strong><p id="detail-description">各色商人与探宝者聚集于此，是市场星最热闹的交易区域之一。</p></div></div>
+      </div>
+      <p class="disclaimer">地图为设计概念预览，画面中的扩建区域为游戏设计，并非可游玩的游戏世界。</p>
+    </aside>
+    <section class="map-shell" aria-label="可交互的市场星概念地图">
+      <div class="map-topline"><div><span class="map-title">市场星地图</span><span class="map-subtitle">MARKET STAR · WORLD MAP</span></div><div class="map-state"><span class="status-dot"></span> 地图预览</div></div>
+      <div id="viewport" class="viewport" tabindex="0" role="region" aria-label="市场星地图。拖动地图或使用方向键移动，使用加减键缩放，按零重置。">
+        <div id="map" class="map-image">
+          <img id="map-art" src="./assets/market-star.png" alt="市场星城市概念图，包含中央市场、飞船港口、旧酒吧、大魁安全屋、旧物回收店和废旧居民楼。" draggable="false">
+          <button type="button" class="pin active" data-location="market" style="left:49.5%;top:48.5%" aria-label="查看中央市场"><span>✦</span></button>
+          <button type="button" class="pin" data-location="harbor" style="left:46%;top:25%" aria-label="查看飞船港口"><span>✧</span></button>
+          <button type="button" class="pin" data-location="bar" style="left:28%;top:62%" aria-label="查看旧酒吧"><span>◈</span></button>
+          <button type="button" class="pin" data-location="safehouse" style="left:25%;top:34%" aria-label="查看大魁安全屋"><span>⌂</span></button>
+          <button type="button" class="pin" data-location="shop" style="left:70%;top:61%" aria-label="查看旧物回收店"><span>◇</span></button>
+          <button type="button" class="pin" data-location="building" style="left:77%;top:37%" aria-label="查看废旧居民楼"><span>▤</span></button>
+        </div>
+      </div>
+      <div class="map-bottomline"><div class="hint"><span class="mouse-symbol">✥</span><span>拖动画面探索 <b>·</b> 滚轮缩放</span></div><div class="controls" aria-label="地图缩放控制"><button type="button" id="zoom-out" aria-label="缩小地图">−</button><output id="zoom-level" aria-live="polite">100%</output><button type="button" id="zoom-in" aria-label="放大地图">+</button><span class="control-divider"></span><button type="button" id="reset" class="reset" aria-label="重置地图视图">重置</button></div></div>
+      <div class="map-corner" aria-hidden="true"><span>市场星</span><small>探索正在开始</small></div>
+    </section>
+  </main>
+  <script src="./map.js"></script>
+</body>
+</html>
